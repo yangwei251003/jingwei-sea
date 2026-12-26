@@ -1,3 +1,8 @@
+let stage=null;
+function flatVersion(error){
+  if(error)console.warn('WebGL unavailable',error);
+  stage=null;$('depth').hidden=true;document.body.dataset.renderer='canvas'
+}
 const sound=new Seascape();
 const chapters=[
   null,
@@ -15,7 +20,7 @@ const chapters=[
 const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let moving=true,paused=false,changing=false;
 let lastFrame=0,boost=0,travel=0,progress=0,complete=false,ready=false;
-let drawing,flowers=[],things=[],palette=0,lift=0,flightTime=0,tipTime=0;
+let serial=0,drawing,flowers=[],things=[],palette=0,lift=0,flightTime=0,tipTime=0;
 let wing=0,beat=0,swirl=0,voiceStarted=false,lastX=0,lastY=0,prevTime=0;
 const menu=$('menu'),cursor=$('pointer'),hint=$('hint'),next=$('next'),sub=$('subtitles');
 const stX=[.5,.45,.53,.57,.51],stY=[.417,.482,.548,.618,.692];
@@ -44,10 +49,11 @@ function controls(){
   syncUI()
 }
 function reset(a){
-  act=a;age=progress=lift=travel=boost=swirl=flightTime=tipTime=beat=wing=0;
+  act=a;serial=0;age=progress=lift=travel=boost=swirl=flightTime=tipTime=beat=wing=0;
   if(a===1||a===0)palette=0;
   drawing=null;flowers=[];things=[];ready=complete=pointer.down=voiceStarted=false;
   pointer.nx=pointer.ny=0;for(let key of Object.keys(cam))cam[key]=0;
+  if(stage)try{stage.open(a)}catch(error){flatVersion(error)}
   controls();sound.begin(a);world.focus({preventScroll:true})
 }
 async function turn(a){
@@ -93,13 +99,41 @@ function captions(){
     next.hidden=false;hint.hidden=true;ready=true
   }
 }
+// The brush follows the samples in order. Rendering lags a fraction of a
+// beat while the hand is in motion, without rounding off intentional bends.
+const tip={x:0,y:0,vx:0,vy:0,now:0,samples:[]};
+function sampleBrush(now,flush=false){
+  while(tip.samples.length&&(flush||tip.samples[0].at<=now-65)){
+    const {x,y}=tip.samples.shift();
+    stage?.extend(x,y)
+  }
+}
+function pointerFrame(dt){
+  const fine=performance.now()-tip.now<1950;
+  if(!fine&&!pointer.down&&cursor.style.opacity==='0'&&!drawing)return;
+  cursor.style.opacity=fine||pointer.down?'1':'0';
+  const n=Math.ceil(dt*144),h=dt/n;
+  for(let i=0;i<n;i++){
+    tip.vx+=((pointer.x-tip.x)*990-48*tip.vx)*h;
+    tip.vy+=((pointer.y-tip.y)*990-48*tip.vy)*h;
+    tip.x+=tip.vx*h;tip.y+=tip.vy*h
+  }
+  const lag=moving?(pointer.down?.53:.24):0;
+  cursor.style.left=pointer.x+clamp((tip.x-pointer.x)*lag,-30,30)+'px';
+  cursor.style.top=pointer.y+clamp((tip.y-pointer.y)*lag,-30,30)+'px';
+  if(drawing)sampleBrush(performance.now())
+}
 function track(x,y){
   const now=performance.now(),dt=now-prevTime;
   if(dt>0&&dt<180)pointer.speed=max(pointer.speed,clamp(hypot(x-lastX,y-lastY)/dt*.6));
   prevTime=now;lastX=pointer.x=x;lastY=pointer.y=y;
   pointer.nx=clamp(x/W*2-1,-1,1);pointer.ny=clamp(y/H*2-1,-1,1);
-  cursor.style.left=x+'px';cursor.style.top=y+'px';
-  if(pointer.down&&drawing)grow(x,y);
+  if(!tip.now||now-tip.now>450){tip.x=x;tip.y=y;tip.vx=tip.vy=0}
+  tip.now=now;
+  if(pointer.down&&drawing){
+    grow(x,y);
+    if(stage)tip.samples.push({x,y,at:now})
+  }
 }
 function grow(x,y){
   const pts=drawing.pts,[px,py]=pts[pts.length-1],d=hypot(x-px,y-py);
@@ -109,13 +143,13 @@ function grow(x,y){
   if(pts.length%6===0)sound.burst(1800,.24,.044,pointer.nx)
 }
 function makeStem(x,y){
-  drawing={pts:[[x,y]],id:flowers.length,done:0};
+  drawing={pts:[[x,y]],id:serial++,done:0};
   if(act===5)drawing.id=palette+flowers.length*3;
-  if(flowers.length>=20)flowers.shift();
-  flowers.push(drawing)
+  if(flowers.length>=(stage?12:20))flowers.shift();
+  tip.samples.length=0;flowers.push(drawing);stage?.begin(x,y,drawing.id)
 }
 function finishStem(){
-  const f=drawing;
+  const f=drawing;sampleBrush(performance.now(),true);stage?.end();
   if(f.pts.length<5){
     const [x,y]=f.pts[0],h=clamp(.23*H,76,240),dir=y<h+35?1:-1;
     f.pts=Array.from({length:22},(_,i)=>[x+sin(i/7)*h*.095,y+dir*i*h/21])
@@ -134,7 +168,8 @@ function drop(){
   if(things.length>=5||things.some(o=>T-o.time<.39))return;
   const j=things.length,b=courier();
   const dx=pointer.nx*.055,dy=pointer.ny*.016;
-  things.push({x:b.x/W+b.s*.152/W,y:b.y/H,tx:stX[j]+dx,ty:stY[j]+dy,time:T,hit:false});
+  const pan=stage?.drop(j);
+  things.push({pan,x:b.x/W+b.s*.152/W,y:b.y/H,tx:stX[j]+dx,ty:stY[j]+dy,time:T,hit:false});
   sound.burst(1420,.27,.072,pointer.nx);
   hint.querySelector('span').textContent=j===4?'最后一颗，落向东海':'轻点海面，继续投石  '+(j+1)+' / 5'
 }
@@ -183,6 +218,7 @@ function ocean(dt){
   if(Math.floor(prev*14)!==Math.floor(lift*14))sound.bubble(pointer.nx);
   if(lift>=1&&!complete)sound.bloom(0);
   setProgress(lift);swirl+=dt*(1+boost*1.7);
+  if(stage)return;
   seaLife(swirl);
   const x=W*(.5+.1*cam.x)+sin(T*1.3)*S*.026,y=H*(.62-.46*lift)+cos(T*2)*8;
   const r=clamp(S*.074,30,82);
@@ -202,6 +238,7 @@ function fly(dt,m){
   wing+=dt*(.65+boost*.53);
   const phase=wing*7.5;
   if(Math.floor(phase/TAU)>beat){sound.burst(520,.36,.06+.09*boost,cam.x*.46,.09);beat++}
+  if(stage)return;
   const x=W*(.5+cam.x*.234),y=H*(.49+.157*cam.y+.023*sin(T*1.77)*m);
   const bank=clamp(cam.vx*.064+cam.x*.36,-.65,.65);
   const span=min(W*.55,S*(.5-.067*boost));
@@ -222,6 +259,14 @@ function fly(dt,m){
   airFlow(travel,boost,true)
 }
 function stones(){
+  if(stage){
+    let hits=0;
+    for(const obj of things)if(T-obj.time>=.62){
+      if(!obj.hit){obj.hit=true;cam.kick=.87;sound.splash(obj.pan)}
+      hits++
+    }
+    setProgress(hits/5);return
+  }
   const b=courier(),held=things.length<5&&(!things.length||T-things.at(-1).time>.35);
   drawJingwei(g,b.x,b.y,b.s,T*.81,{view:'side',flap:.59,bank:cam.x*.13,stone:held});
   let landed=0;
@@ -249,22 +294,41 @@ function stones(){
   }
   setProgress(landed/5)
 }
+// Keep the far painted sky on the horizon as the 3D camera banks.
+function skyline(){
+  if(stage.backdrop===images[3].naturalWidth)return;
+  stage.backdrop=images[3].naturalWidth;g.save();
+  g.fillStyle='#ffe1ba';g.fillRect(-W,-H,3*W,3*H);
+  const h=H*.245;
+  if(images[3].naturalWidth){
+    const width=max(W*1.38,H*1.7);
+    g.drawImage(images[3],(W-width)/2,-H*.05,width,width*.5);
+    const fade=g.createLinearGradient(0,h*.08,0,h);
+    fade.addColorStop(0,'#ffe1ba00');fade.addColorStop(.59,'#ffe1bada');fade.addColorStop(1,'#ffe1ba');
+    g.fillStyle=fade;g.fillRect(-W,h*.08,3*W,2*H)
+  }
+  g.restore()
+}
 function frame(ms){
   requestAnimationFrame(frame);
   if(paused)return;
-  const dt=lastFrame?clamp((ms-lastFrame)/1000,.0001,.06):1/60;lastFrame=ms;
+  const dt=lastFrame?clamp((ms-lastFrame)/1000,.0001,.084):1/60;lastFrame=ms;
   T+=dt;age+=dt;pointer.speed*=exp(-dt*4);
   boost+=((pointer.down&&(act===2||act===3)?1:0)-boost)*(1-exp(-dt*4.6));
   const m=+moving;
-  lens(dt,true);sound.tick(T,dt,pointer.speed,cam.x,boost);
+  lens(dt,true);pointerFrame(dt);
+  const airSpeed=stage&&act===3?clamp((stage.speed-4.4)/11.8):boost;
+  sound.tick(T,dt,pointer.speed,cam.x,airSpeed,cam.vx);
   g.setTransform(dpr,0,0,dpr,0,0);
-  if(!act){coverArt(m);return}
-  sceneBase(m*(gentle?.7:1),boost);
-  if(act===1||act===5)garden();
+  if(!act)coverArt(m);
+  else if(!stage)sceneBase(m*(gentle?.7:1),boost);
+  else if(act===3)skyline();
+  if(!stage&&(act===1||act===5))garden();
   if(act===2)ocean(dt);
   if(act===3)fly(dt,m);
   if(act===4)stones();
-  captions()
+  if(stage)try{stage.render(dt)}catch(error){flatVersion(error)}
+  if(act)captions()
 }
 for(let i=1;i<=5;i++){
   const ch=chapters[i],btn=document.createElement('button');
@@ -323,7 +387,13 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space')up()});
 window.addEventListener('resize',()=>{
-  const w=W,h=H;sizePage();
+  const w=W,h=H;sizePage();stage?.resize();
   for(let f of flowers)for(let p of f.pts){p[0]*=W/w;p[1]*=H/h}
 });
-sizePage();controls();requestAnimationFrame(frame);
+sizePage();
+try{stage=window.webglStage?.()}catch(error){flatVersion(error)}
+if(stage){
+  document.body.dataset.renderer='webgl2';
+  $('depth').addEventListener('webglcontextlost',e=>{e.preventDefault();flatVersion()})
+}else flatVersion();
+controls();requestAnimationFrame(frame);

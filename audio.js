@@ -1,12 +1,13 @@
 // Music and narration stay as local media elements so file:// works offline.
 // Wind, foam, impacts and wing beats use independent Web Audio envelopes.
+function bookMedia(path){return window.JINGWEI_MEDIA?.[path]||path}
 class Seascape {
   constructor(){
     this.on=true; this.narrate=true; this.started=false; this.paused=false;
-    this.music=new Audio('assets/tide.mp3'); this.music.loop=true;
+    this.music=new Audio(bookMedia('assets/tide.mp3')); this.music.loop=true;
     this.music.volume=0;
     this.voices=[null,...Array.from({length:5},(_,i)=>{
-      const v=new Audio('assets/v'+(i+1)+'.mp3');v.volume=.93;v.preload='auto';return v;
+      const v=new Audio(bookMedia('assets/v'+(i+1)+'.mp3'));v.volume=.93;v.preload='auto';return v;
     })];
   }
   unlock(){
@@ -25,8 +26,8 @@ class Seascape {
     const c=this.ctx, source=c.createBufferSource(),filter=c.createBiquadFilter(),level=c.createGain();
     source.buffer=this.buffer;source.loop=true;
     filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=q;
-    level.gain.value=0;source.connect(filter).connect(level).connect(this.out);source.start(0,Math.random()*2);
-    return {filter,level}
+    level.gain.value=0;const pan=c.createStereoPanner();source.connect(filter).connect(level).connect(pan).connect(this.out);source.start(0,Math.random()*2);
+    return {filter,level,pan}
   }
   play(el){if(el)el.play().catch(()=>{})}
   begin(act){
@@ -50,13 +51,17 @@ class Seascape {
     if(this.current)this.current.muted=!this.on||!this.narrate;
     this.pause(this.paused);
   }
-  tick(t,dt,motion,x,boost){
+  tick(t,dt,motion,x,boost,drift=0){
     const talk=this.current&&!this.current.ended&&!this.current.paused&&this.narrate;
     const target=(talk?.35:.55)*(this.act===2?.66:1);
     this.music.volume+=(target-this.music.volume)*(1-Math.exp(-dt*2));
     if(!this.ctx)return;
     const now=this.ctx.currentTime,under=this.act===2,active=+!!this.started;
-    const rush=Math.min(1.6,motion*.7+boost);
+    const flight=this.act===3;
+    const rush=Math.min(1.6,motion*.64+boost+(flight?.24:0));
+    const bearing=Math.max(-1,Math.min(1,x*.49+drift*.12));
+    this.wind.pan.pan.setTargetAtTime(bearing,now,.077);
+    this.surf.pan.pan.setTargetAtTime(-x*.26,now,.32);
     this.wind.level.gain.setTargetAtTime(.008*active+.070*rush,now,.15);
     this.wind.filter.frequency.setTargetAtTime((under?190:460)+rush*(under?130:610)+x*75,now,.17);
     this.surf.level.gain.setTargetAtTime(active*(.050+.028*Math.sin(t*1.25))*(under?1.75:1),now,.08);

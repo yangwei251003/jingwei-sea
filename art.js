@@ -5,12 +5,12 @@ const ink='#183940',cream='#fff2d6',gold='#bb843a',red='#e34c2e';
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),ease=v=>1-(1-clamp(v))**3;
 const mix=(a,b,k)=>a+(b-a)*k,fract=x=>x-Math.floor(x),rand=i=>fract(sin(i*571.31+42.061)*25867.03);
 const reef=new Image();
-function requestReef(){if(W<H&&!reef.getAttribute('src'))reef.src='assets/reef.webp'}
+function requestReef(){if(W<H&&!reef.getAttribute('src'))reef.src=bookMedia('assets/reef.webp')}
 let W,H,S,dpr,sw,sh,topY,paper,T=0,act=0,age=0;
 const pointer={x:0,y:0,nx:0,ny:0,down:false,speed:0};
 const cam={x:0,y:0,vx:0,vy:0,roll:0,vr:0,kick:0};
 const images=['cover','meadow','deep','sky','shore','home'].map(n=>{
-  const im=new Image();im.src='assets/'+n+'.webp';return im
+  const im=new Image();im.src=bookMedia('assets/'+n+'.webp');return im
 });
 function line(d,color=ink,size=1,fill=null){
   const shape=typeof d==='string'?new Path2D(d):d;
@@ -55,9 +55,10 @@ function sizePage(){
 function lens(dt,moving){
   const m=moving?1:0,n=Math.ceil(dt*120),h=dt/n;
   for(let i=0;i<n;i++){
-    cam.vx+=((pointer.nx*m-cam.x)*59-cam.vx*10.8)*h;cam.vy+=((pointer.ny*m-cam.y)*47-cam.vy*9.4)*h;
+    cam.vx+=((pointer.nx*m-cam.x)*74-cam.vx*10.8)*h;
+    cam.vy+=((pointer.ny*m-cam.y)*59-cam.vy*9.7)*h;
     cam.x+=cam.vx*h;cam.y+=cam.vy*h;
-    const bank=clamp(-cam.vx*.005-cam.x*.007,-.035,.035);
+    const bank=clamp(-cam.vx*.009-cam.x*.004,-.055,.055);
     cam.vr+=((bank-cam.roll)*42-cam.vr*8.3)*h;cam.roll+=cam.vr*h
   }
   cam.kick*=exp(-dt*5.75)
@@ -128,7 +129,7 @@ function coverArt(m){
   g.save();g.translate(w/2,h*(portrait?.5:.493));
   const span=min(w*(portrait?.48:.37),h*.9);
   g.translate(cam.x*w*.035+sin(T*.74)*w*.013*m,cam.y*h*.057+sin(T*1.6)*h*.014*m);
-  drawJingwei(g,0,0,span,T*.49,{bank:cam.x*.18+cam.vx*.03+sin(T*.85)*.05*m,flap:m?.46:.075});g.restore();
+  if(!stage)drawJingwei(g,0,0,span,T*.49,{bank:cam.x*.18+cam.vx*.03+sin(T*.85)*.05*m,flap:m?.46:.075});g.restore();
   g.restore()
 }
 function sceneBase(m,boost){
