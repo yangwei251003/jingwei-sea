@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f1e3">
+<title>精卫填海 · 山海绘卷</title>
+<meta name="description" content="一则可亲手画花、乘风、投石的中文有声绘本。海啊，我明天还来。">
+<link rel="icon" href="assets/sun.svg">
+<link rel="preload" href="assets/cover.webp" as="image">
+<link rel="preload" href="assets/brush.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-act="0">
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <symbol id="mountain" viewBox="0 0 61 42">
+    <circle cx="34" cy="14" r="11" fill="#d94d31"/>
+    <g fill="#f6efde" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7">
+      <path d="M1 34Q8 28 12 20L15 21 23 8 26 11 28 19 33 24 35 21 38 22 43 13 47 17 49 24 52 23 60 34Z"/>
+      <path d="M4 37H49M16 40H56M12 33L22 15 20 23 23 22 19 29M25 34L39 21M34 34L43 19 41 28 44 25 46 26"/>
+    </g>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 34 20"><path d="M1 10H32M23 3 32 10 23 17"/></symbol>
+  <symbol id="phones" viewBox="0 0 24 24"><path d="M3 16V12a9 9 0 0 1 18 0v4M6 13H4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2zM18 13h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2z"/></symbol>
+  <symbol id="flourish" viewBox="0 0 150 32">
+    <path d="M4 17h129m-108 5h70c10 0 12 7 20 7 11 0 12-12 21-12m-26 7q5 3 10-2M80 17q11-1 18-9c6-7 15-6 20-2 3 2 3 7-1 7-4 0-2-5 0-3M0 17h1m16 5h3"/>
+    <path fill="currentColor" d="m134 17 6-4 7 4-7 4Z"/>
+  </symbol>
+</defs></svg>
+<main>
+  <canvas id="world" tabindex="-1" role="img" aria-label="精卫振翅飞向东海的红日"></canvas>
+  <section id="cover" aria-labelledby="name">
+    <div id="signature">
+      <svg class="curl"><use href="#flourish"/></svg>
+      <h1 id="name">精卫填海</h1>
+      <span class="seal" aria-hidden="true">北山</span>
+      <svg class="curl flip"><use href="#flourish"/></svg>
+    </div>
+    <button id="enter" class="action"><span>开启故事</span><svg><use href="#arrow"/></svg></button>
+  </section>
+  <div id="story" hidden>
+    <div id="chapter"></div>
+    <div id="subtitles" role="status"></div>
+    <div id="guide">
+      <div id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 15V4a1.8 1.8 0 0 1 3.6 0v6l5 2a3 3 0 0 1 2 3l-1 5q-.3 2-2 2h-7l-6-7c-1-2 1-3.5 3-2Z"/><path d="M7 9A6 6 0 0 1 18 4"/></svg><span></span><i></i></div>
+      <button class="action" id="next" hidden><span>下一幕</span><svg><use href="#arrow"/></svg></button>
+    </div>
+  </div>
+  <div id="veil"></div>
+  <header>
+    <button id="brand" title="回到封面" aria-label="山海绘卷，回到封面"><svg><use href="#mountain"/></svg><span>山海绘卷</span></button>
+    <nav>
+      <button class="round" id="sound" title="关闭声音" aria-label="关闭声音" aria-pressed="true"><span class="waves"><i></i><i></i><i></i><i></i><i></i></span></button>
+      <button class="round" id="list" title="目录" aria-label="打开目录"><svg viewBox="0 0 28 28"><path d="M4 8h20M4 14h20M4 20h14"/></svg></button>
+    </nav>
+  </header>
+  <footer>
+    <div id="edition"><b></b>山海经 · 北山经</div>
+    <div id="phonesHint"><svg><use href="#phones"/></svg>建议佩戴耳机体验</div>
+    <button id="full" aria-label="全屏" title="全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+  </footer>
+  <div id="pointer"></div>
+</main>
+<dialog id="menu">
+  <button class="round" id="close" aria-label="关闭目录"><svg viewBox="0 0 28 28"><path d="M6 6 22 22M22 6 6 22"/></svg></button>
+  <h2>山海绘卷</h2>
+  <p>精卫填海</p>
+  <div id="chapters"></div>
+  <div id="opts"><button id="voice">旁白 · 开</button><button id="motion">摇镜 · 开</button></div>
+  <button class="home">回到封面</button>
+</dialog>
+<script src="bird.js"></script>
+<script src="audio.js"></script>
+<script src="art.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
